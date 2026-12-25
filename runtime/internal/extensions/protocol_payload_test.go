@@ -2,7 +2,6 @@ package extensions
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 )
 

@@ -30,4 +30,6 @@ func Load(vm data.VM) {
 	vm.AddFunc(&withModelDatabase{})
 	vm.AddFunc(&serveHTTP{})
 	vm.AddFunc(&watchWebSocket{})
+	vm.AddFunc(&processProbe{})
+	vm.AddFunc(&processKill{})
 }

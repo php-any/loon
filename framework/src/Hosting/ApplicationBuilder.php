@@ -48,6 +48,7 @@ final class ApplicationBuilder
         $services->addSingleton(Options::class);
         $services->addSingleton(Network::class);
         $services->addSingleton(Process::class);
+        $services->addSingleton(\Loom\Process\BackgroundServices::class);
         $services->addSingleton(StopSignal::class);
         $services->addSingleton(Host::class);
         $services->addSingleton(HttpServer::class);
@@ -323,6 +324,8 @@ final class ApplicationBuilder
         $console->add(Console\Commands\ScheduleWorkCommand::class);
         $console->add(Console\Commands\JobCommand::class);
         $console->add(Console\Commands\MonitoringPruneCommand::class);
+        $console->add(Console\Commands\StatusCommand::class);
+        $console->add(Console\Commands\StopCommand::class);
         Console\Commands\ScaffoldCommands::register($console);
         foreach ($discovery->commands() as $class) {
             $console->add($class);
