@@ -50,9 +50,13 @@ Loom 的项目目标是构建可扩展的通用型后台，为不同业务提供
 
 ```powershell
 ./scripts/dev-stack.ps1
-# 停止整组服务
+# 停止整组服务（亦可使用控制台命令，见下）
 ./scripts/dev-stack.ps1 -Stop
+./build/loom.exe status
+./build/loom.exe stop
 ```
+
+`status` 与 `stop` 读取 `storage/run/dev-server.json` 与 `storage/run/dev-stack.json`（由上述 dev 脚本写入），按可执行路径与启动时间与 PowerShell `-Stop` 做相同身份校验（Windows 上通过 `Get-Process`；Linux 上读 `/proc`）；PID 被复用时拒绝停止。不管理 Redis、聊天或 Vben 前端进程。无需重新构建宿主。
 
 默认 HTTP、TCP、gRPC 端口分别为 18087、18088、18089。管理后台提供项目、队列、周期调度与运行监控；发布验收场景展示报告及其实际 TCP/gRPC 调用证据。关闭页面不影响后台任务，日志位于 `storage/logs/dev-*.log`。
 
@@ -343,6 +347,8 @@ TCP 使用 JSON 行协议；gRPC 支持 unary RPC、动态 proto imports、反�
 ./tests/run-all.ps1
 ./scripts/dev-server.ps1
 ./scripts/dev-server.ps1 -Stop
+./build/loom.exe status
+./build/loom.exe stop
 ```
 
 `scripts/test-storage.ps1 -Suites scripts` 为每个框架与项目脚本测试创建独立 MySQL 数据库和 Redis 前缀；`tests/run-all.ps1` 在临时 MySQL/Redis 服务上运行完整脚本、HTTP、后台任务、通知及 TCP/gRPC、网络限额测试。可用 `-MySqlBin`、`-RedisBin` 指定服务程序目录。开发工具要求 PowerShell 7。`generated/` 随部署交付，修改 proto 后用 `make:grpc` 更新并提交生成结果；不要手改生成基类。

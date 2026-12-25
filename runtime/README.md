@@ -41,6 +41,8 @@ go run ./cmd/loom serve
 ./build/loom.exe gen-std
 ./scripts/dev-server.ps1
 ./scripts/dev-server.ps1 -Stop
+./build/loom.exe status
+./build/loom.exe stop
 ```
 
 Linux/macOS 的产物名称为 `build/loom`。不带参数或使用 `--help`、`-h` 时显示 Loom 命令列表。

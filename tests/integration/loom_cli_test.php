@@ -45,7 +45,7 @@ try {
     checkCli($result['code'] === 0 && str_contains($result['stdout'], '概览') && preg_match('/\s{2,}serve\s{2,}/', $result['stdout']) === 1 && !str_contains($result['stdout'], '_job'), 'one registry, hidden worker command');
     $result = $process->run([PHP_BINARY, $entry, 'help']);
     checkCli($result['code'] === 0 && str_contains($result['stdout'], 'Loom Console') && str_contains($result['stdout'], 'migrate ·') && preg_match('/\s{2,}serve\s{2,}/', $result['stdout']) === 1 && !str_contains($result['stdout'], '_job'), 'bare help lists full catalog');
-    foreach (['serve', 'tcp:serve', 'grpc:serve', 'migrate:up', 'migrate:down', 'migrate:status', 'queue:work', 'schedule:list', 'schedule:run', 'schedule:listen', 'schedule:work'] as $name) {
+    foreach (['serve', 'tcp:serve', 'grpc:serve', 'status', 'stop', 'migrate:up', 'migrate:down', 'migrate:status', 'queue:work', 'schedule:list', 'schedule:run', 'schedule:listen', 'schedule:work'] as $name) {
         $result = $process->run([PHP_BINARY, $entry, 'help', $name]);
         checkCli($result['code'] === 0 && str_contains($result['stdout'], '用法：' . $name), 'full built-in help: ' . $name);
         $result = $process->run([PHP_BINARY, $entry, $name, '--unknown']);
