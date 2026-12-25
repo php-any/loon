@@ -56,7 +56,7 @@ Loom 的项目目标是构建可扩展的通用型后台，为不同业务提供
 ./build/loom.exe stop
 ```
 
-`status` 与 `stop` 读取 `storage/run/dev-server.json` 与 `storage/run/dev-stack.json`（由上述 dev 脚本写入），按可执行路径与启动时间与 PowerShell `-Stop` 做相同身份校验；PID 被复用时拒绝停止。不管理 Redis、聊天或 Vben 前端进程。
+`status` 与 `stop` 读取 `storage/run/dev-server.json` 与 `storage/run/dev-stack.json`（由上述 dev 脚本写入），按可执行路径与启动时间与 PowerShell `-Stop` 做相同身份校验（Windows 上通过 `Get-Process`；Linux 上读 `/proc`）；PID 被复用时拒绝停止。不管理 Redis、聊天或 Vben 前端进程。无需重新构建宿主。
 
 默认 HTTP、TCP、gRPC 端口分别为 18087、18088、18089。管理后台提供项目、队列、周期调度与运行监控；发布验收场景展示报告及其实际 TCP/gRPC 调用证据。关闭页面不影响后台任务，日志位于 `storage/logs/dev-*.log`。
 

@@ -45,8 +45,6 @@ go run ./cmd/loom serve
 ./build/loom.exe stop
 ```
 
-`status` 与 `stop` 对照 `storage/run/dev-server.json` 与 `dev-stack.json` 报告或停止后台 dev 进程，身份规则与 `dev-server.ps1 -Stop` / `dev-stack.ps1` 一致。宿主通过 `Loom\Native\processProbe` 与 `Loom\Native\processKill` 读取其它进程的映像路径与启动时刻（Windows 使用 `QueryFullProcessImageName` / `GetProcessTimes`；Linux 使用 `/proc`）。
-
 Linux/macOS 的产物名称为 `build/loom`。不带参数或使用 `--help`、`-h` 时显示 Loom 命令列表。
 
 `gen-std` 在进入脚本前执行。它按宿主实际装配的虚拟机，把 Origami 标准库、`Loom\Native` 函数，以及 Origami 的 Laravel 框架扩展写成 PHP 伪代码，默认放到项目根目录的 `.zy/std`。框架扩展只出现在伪代码里，脚本运行时不会注册。这些文件只供 IDE 索引。`-o` 可改输出目录；相对路径按当前工作目录解析。修改标准库装配或原生函数后，需要重新构建宿主再执行一次。

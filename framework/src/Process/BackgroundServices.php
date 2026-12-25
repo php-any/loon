@@ -11,8 +11,6 @@ namespace Loom\Process;
  */
 final class BackgroundServices
 {
-    private const DOTNET_EPOCH_TICKS = 621355968000000000;
-
     public function __construct(private \Loom\Config $config)
     {
     }
@@ -129,6 +127,10 @@ final class BackgroundServices
     {
         $live = $this->probe($entry['pid']);
         if ($live === null) {
+            if (ProcessIdentity::exists($entry['pid'])) {
+                return ['state' => 'reused'];
+            }
+
             return ['state' => 'exited'];
         }
         if (!$this->executableMatches($entry['executable'], $live['executable']) || !$this->startedMatches($entry['started'], $live)) {
@@ -139,35 +141,16 @@ final class BackgroundServices
     }
 
     /**
-     * @return ?array{executable: string, started: string, started_ticks: int}
+     * @return ?array{executable: string, started_ticks: int}
      */
     private function probe(int $pid): ?array
     {
-        if (!\function_exists('Loom\\Native\\processProbe')) {
-            throw new \RuntimeException('当前宿主未提供进程探测能力');
-        }
-        $json = \Loom\Native\processProbe($pid);
-        if ($json === 'null') {
-            return null;
-        }
-        $decoded = json_decode($json, true);
-        if (!is_array($decoded)) {
-            return null;
-        }
-
-        return [
-            'executable' => (string)($decoded['executable'] ?? ''),
-            'started' => (string)($decoded['started'] ?? ''),
-            'started_ticks' => (int)($decoded['started_ticks'] ?? 0),
-        ];
+        return ProcessIdentity::probe($pid);
     }
 
     private function killPid(int $pid): void
     {
-        if (!\function_exists('Loom\\Native\\processKill')) {
-            throw new \RuntimeException('当前宿主未提供进程终止能力');
-        }
-        \Loom\Native\processKill($pid);
+        ProcessIdentity::kill($pid);
     }
 
     private function executableMatches(string $recorded, string $live): bool
@@ -181,56 +164,17 @@ final class BackgroundServices
         return $recorded === $live;
     }
 
-  /**
-   * @param array{executable: string, started: string, started_ticks: int} $live
-   */
+    /**
+     * @param array{executable: string, started_ticks: int} $live
+     */
     private function startedMatches(string $recordStarted, array $live): bool
     {
-        $recordTicks = $this->startedToTicks($recordStarted);
+        $recordTicks = ProcessIdentity::startedToTicks($recordStarted);
         if ($live['started_ticks'] > 0 && $recordTicks > 0) {
             return $recordTicks === $live['started_ticks'];
         }
-        $recordTime = $this->parseStarted($recordStarted);
-        $liveTime = $this->parseStarted($live['started']);
-        if ($recordTime === null || $liveTime === null) {
-            return false;
-        }
 
-        return abs($recordTime - $liveTime) < 0.002;
-    }
-
-    private function startedToTicks(string $started): int
-    {
-        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{1,7})Z$/', $started, $matches)) {
-            return 0;
-        }
-        $fraction = str_pad($matches[7], 7, '0', STR_PAD_RIGHT);
-        try {
-            $date = new \DateTimeImmutable(sprintf(
-                '%s-%s-%sT%s:%s:%sZ',
-                $matches[1],
-                $matches[2],
-                $matches[3],
-                $matches[4],
-                $matches[5],
-                $matches[6],
-            ));
-        } catch (\Exception) {
-            return 0;
-        }
-
-        return $date->getTimestamp() * 10000000 + (int)$fraction + self::DOTNET_EPOCH_TICKS;
-    }
-
-    private function parseStarted(string $started): ?float
-    {
-        try {
-            $date = new \DateTimeImmutable($started);
-        } catch (\Exception) {
-            return null;
-        }
-
-        return (float)$date->format('U.u');
+        return false;
     }
 
     private function normalizePath(string $path): string

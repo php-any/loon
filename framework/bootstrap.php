@@ -97,6 +97,7 @@ foreach ([
     'Timer/Timer.php',
     'Timer/TimerRunner.php',
     'Process/Process.php',
+    'Process/ProcessIdentity.php',
     'Process/BackgroundServices.php',
     'Process/RuntimePulse.php',
     'Process/RuntimeStatus.php',
