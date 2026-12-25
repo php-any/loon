@@ -1,5 +1,5 @@
-param([string]$Origami = '', [string]$DatabaseDsn = $env:LOOM_DATABASE)
-if (!$DatabaseDsn -or !$DatabaseDsn.StartsWith('mysql:')) { throw 'A disposable MySQL DatabaseDsn is required' }
+param([string]$Origami = '')
+if (-not $env:DB_DATABASE) { throw 'DB_DATABASE must be set for disposable MySQL' }
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'scripts/runtime.ps1')
@@ -10,7 +10,7 @@ $stderr = Join-Path $root "storage/testing/admin-$tag.err.log"
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
 $origin = "http://127.0.0.1:$port"
-$oldDatabase = $env:LOOM_DATABASE; $oldAddress = $env:LOOM_ADDRESS
+$oldAddress = $env:HTTP_ADDRESS
 $server = $null
 function Check($value, [string]$message) { if (!$value) { throw $message } }
 function Call-Api([string]$path, $session, $csrf = '', $body = $null, [string]$method = '') {
@@ -21,7 +21,7 @@ function Call-Api([string]$path, $session, $csrf = '', $body = $null, [string]$m
 }
 try {
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'storage/testing') | Out-Null
-    $env:LOOM_DATABASE=$DatabaseDsn; $env:LOOM_ADDRESS="127.0.0.1:$port"
+    $env:HTTP_ADDRESS="127.0.0.1:$port"
     $server=Start-Process -FilePath $runtime -ArgumentList @('loom.php','serve') -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     $ready=$false
     for($i=0;$i -lt 60;$i++) { if($server.HasExited){throw (Get-Content $stderr -Raw)}; try { Invoke-WebRequest "$origin/admin" -TimeoutSec 2 | Out-Null; $ready=$true;break } catch { Start-Sleep -Milliseconds 100 } }
@@ -170,7 +170,7 @@ try {
     Write-Host 'Admin HTTP, RBAC, menus, configuration, audit and account guards: OK'
 } finally {
     if($server -and !$server.HasExited) { Stop-Process -Id $server.Id; $server.WaitForExit() }
-    $env:LOOM_DATABASE=$oldDatabase; $env:LOOM_ADDRESS=$oldAddress
+    $env:HTTP_ADDRESS=$oldAddress
     foreach($file in @($stdout,$stderr)) {
         if([IO.Path]::GetFullPath($file).StartsWith([IO.Path]::GetFullPath((Join-Path $root 'storage/testing'))+[IO.Path]::DirectorySeparatorChar)) { Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue }
     }

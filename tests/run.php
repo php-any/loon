@@ -12,14 +12,17 @@ try {
     $failures = $app->services->withScope(static function (\Loom\ServiceScope $scope) use ($tests): array {
         $database = $scope->get(\Loom\Database::class);
         $process = $scope->get(\Loom\Process::class);
-        $dsn = $database->pdoDsn();
-        $prefix = getenv('LOOM_REDIS_PREFIX') ?: 'loom-test:';
+        $defaultDatabase = getenv('DB_DATABASE');
+        if ($defaultDatabase === false || $defaultDatabase === '') {
+            throw new LogicException('DB_DATABASE must be set for isolated script tests');
+        }
+        $prefix = getenv('REDIS_PREFIX') ?: 'loom-test:';
         $failures = [];
         foreach ($tests as $test) {
             $name = 'loom_test_' . bin2hex(random_bytes(10));
             $database->execute('CREATE DATABASE ' . $name . ' CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');
-            putenv('LOOM_DATABASE=' . preg_replace('/dbname=[^;]+/', 'dbname=' . $name, $dsn));
-            putenv('LOOM_REDIS_PREFIX=' . $prefix . $name . ':');
+            putenv('DB_DATABASE=' . $name);
+            putenv('REDIS_PREFIX=' . $prefix . $name . ':');
             try {
                 $result = $process->run([PHP_BINARY, $test], 120);
                 echo $result['stdout'];
@@ -33,8 +36,8 @@ try {
                 echo $error->getMessage(), "\n";
                 $failures[] = basename($test);
             } finally {
-                putenv('LOOM_DATABASE=' . $dsn);
-                putenv('LOOM_REDIS_PREFIX=' . $prefix);
+                putenv('DB_DATABASE=' . $defaultDatabase);
+                putenv('REDIS_PREFIX=' . $prefix);
                 $database->execute('DROP DATABASE ' . $name);
             }
         }

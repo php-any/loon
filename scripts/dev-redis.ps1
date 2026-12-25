@@ -14,11 +14,11 @@ if($Stop) {
     if(Test-Path -LiteralPath $statePath){Remove-Item -LiteralPath $statePath}
     return
 }
-if($env:LOOM_REDIS_URL){ Write-Host 'Using configured Redis service'; return }
+if($env:REDIS_HOST){ Write-Host 'Using configured Redis service'; return }
 $client=[Net.Sockets.TcpClient]::new()
 try { $client.Connect('127.0.0.1',6379); Write-Host 'Redis port 6379 is available'; return } catch {} finally { $client.Dispose() }
 if(!$Executable){$command=Get-Command redis-server -ErrorAction SilentlyContinue; if($command){$Executable=$command.Source}}
-if(!$Executable){throw 'Redis is required for WebSocket notifications. Start Redis, set LOOM_REDIS_URL, or run scripts/dev-redis.ps1 -Executable <redis-server.exe>.'}
+if(!$Executable){throw 'Redis is required for WebSocket notifications. Start Redis, configure REDIS_HOST, or run scripts/dev-redis.ps1 -Executable <redis-server.exe>.'}
 $Executable=(Resolve-Path -LiteralPath $Executable).Path
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'storage/run') | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'storage/logs') | Out-Null

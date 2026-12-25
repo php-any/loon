@@ -46,7 +46,7 @@ Loom 的项目目标是构建可扩展的通用型后台，为不同业务提供
 ./build/loom.exe serve
 ```
 
-同时启动 HTTP/WebSocket、TCP、gRPC、队列消费者与调度进程（通知推送需要 Redis，默认 `127.0.0.1:6379`；可通过 `LOOM_REDIS_URL` 配置）：
+同时启动 HTTP/WebSocket、TCP、gRPC、队列消费者与调度进程（通知推送需要 Redis，默认 `127.0.0.1:6379`；可通过 `REDIS_HOST` 等环境变量配置）：
 
 ```powershell
 ./scripts/dev-stack.ps1
@@ -60,7 +60,7 @@ Loom 的项目目标是构建可扩展的通用型后台，为不同业务提供
 
 发布摘要的真实业务链路是 `queue:work → TCP release.snapshot → gRPC ReleasePolicy/Evaluate → studio_reports`。TCP 服务凭短期任务凭证读取所属空间的验收统计；gRPC 发布规则要求清单非空且全部完成。报告保存 TCP 返回的那次快照，而非重新在队列中统计。两种调用均通过实际网络连接，使用配置中的固定地址；当前演示在同机独立进程运行。gRPC 使用 `StringValue` 承载 JSON 业务载荷，契约见 `proto/release.proto`。服务不可用或规则拒绝时不交付摘要，队列最多尝试 3 次。页面按任务显示实际请求、响应及耗时，凭证不会进入展示记录。可在提交后的 5 秒窗口撤回验收，观察规则阻断；自动回顾也执行相同链路。
 
-访问 http://127.0.0.1:18087/demo。配置按功能放在 `config/*.php`（如 `http.php`、`database.php`、`tcp.php`、`grpc.php`），可通过 `LOOM_ADDRESS` 和 `LOOM_DATABASE` 覆盖监听地址和默认 MySQL DSN（只接受 MySQL）。多个库写在 `config/database.php` 的 `connections`。MySQL 与 Redis 的凭据通过环境变量配置，见 [存储配置](docs/mysql-redis.md)。
+访问 http://127.0.0.1:18087/demo。配置按功能放在 `config/*.php`（如 `http.php`、`database.php`、`tcp.php`、`grpc.php`），可通过 `HTTP_ADDRESS` 和 `DB_*` 覆盖监听地址与 MySQL 连接分项（只接受 MySQL）。多个库写在 `config/database.php` 的 `connections`。MySQL 与 Redis 的凭据通过环境变量配置，见 [存储配置](docs/mysql-redis.md)。
 
 ### 定时器示例
 

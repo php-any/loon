@@ -18,7 +18,7 @@ return Response::json($task-&gt;toArray(), 201);
 
 // 写操作保留用户归属限制。
 Task::whereUserId($user['id'])-&gt;whereId($taskId)
-    -&gt;update(['completed' =&gt; 1]);</code></pre><p>密码使用 bcrypt。随机会话令牌只以摘要存储；Cookie 设置 HttpOnly、SameSite=Lax，并在 HTTPS 下设置 Secure。会话有效期 24 小时，退出立即撤销；重新登录会轮换当前浏览器的会话。登录与注册使用按账户持久化的尝试限额。</p><p>数据库通过 config/database.php 配置，可由 LOOM_DATABASE 覆盖。首次启动执行版本化迁移，后续启动校验已应用版本并保留数据。项目与任务通过 ORM 关联，见后文。</p><a class="text-link" href="/demo" target="_blank" rel="noopener noreferrer">体验发布验收场景 →</a></section>
+    -&gt;update(['completed' =&gt; 1]);</code></pre><p>密码使用 bcrypt。随机会话令牌只以摘要存储；Cookie 设置 HttpOnly、SameSite=Lax，并在 HTTPS 下设置 Secure。会话有效期 24 小时，退出立即撤销；重新登录会轮换当前浏览器的会话。登录与注册使用按账户持久化的尝试限额。</p><p>数据库通过 config/database.php 配置，可通过 DB_* 环境变量覆盖。首次启动执行版本化迁移，后续启动校验已应用版本并保留数据。项目与任务通过 ORM 关联，见后文。</p><a class="text-link" href="/demo" target="_blank" rel="noopener noreferrer">体验发布验收场景 →</a></section>
 <section id="background"><div class="eyebrow">08 / LET TIME DO ITS PART</div><h2>把等待，交给后台。</h2><p>$queue-&gt;dispatch 在写入数据库后返回 Job ID。网页立即收到 202；独立运行的 queue:work 命令在子进程中执行 jobs.php，前端轮询状态。延迟任务和周期调度共用这条执行链。</p><pre class="guide-code"><code>// 立即执行或延迟 10 秒：都不阻塞当前 HTTP 请求。
 $id = $queue-&gt;dispatch('studio.digest', [], $user['id']);
 $id = $queue-&gt;dispatch('studio.digest', [], $user['id'], 10);

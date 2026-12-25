@@ -1,5 +1,5 @@
-param([string]$Origami = '', [string]$DatabaseDsn = $env:LOOM_DATABASE, [switch]$HttpOnly)
-if (!$DatabaseDsn -or !$DatabaseDsn.StartsWith('mysql:')) { throw 'A disposable MySQL DatabaseDsn is required' }
+param([string]$Origami = '', [switch]$HttpOnly)
+if (-not $env:DB_DATABASE) { throw 'DB_DATABASE must be set for disposable MySQL' }
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'scripts/runtime.ps1')
@@ -11,9 +11,9 @@ $tag=[guid]::NewGuid().ToString('N')
 $directory=Join-Path $root 'storage/testing'
 New-Item -ItemType Directory -Force -Path $directory | Out-Null
 $stdout=Join-Path $directory "$tag.out.log"; $stderr=Join-Path $directory "$tag.err.log"
-$oldAddress=$env:LOOM_ADDRESS; $oldDatabase=$env:LOOM_DATABASE; $server=$null
+$oldAddress=$env:HTTP_ADDRESS; $server=$null
 try {
-    $env:LOOM_ADDRESS="127.0.0.1:$port"; $env:LOOM_DATABASE=$DatabaseDsn
+    $env:HTTP_ADDRESS="127.0.0.1:$port"
     $server=Start-Process -FilePath $runtime -ArgumentList @('tests/fixtures/http/serve.php') -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     $ready=$false
     for($i=0;$i -lt 40;$i++) {
@@ -58,6 +58,6 @@ try {
     throw
 } finally {
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }
-    $env:LOOM_ADDRESS=$oldAddress; $env:LOOM_DATABASE=$oldDatabase
+    $env:HTTP_ADDRESS=$oldAddress
     foreach ($file in @($stdout,$stderr)) { Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue }
 }

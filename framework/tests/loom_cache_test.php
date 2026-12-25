@@ -205,7 +205,7 @@ $nullProvider->withScope(static function (Loom\ServiceScope $scope): void {
 cacheCheck(true, 'null monitoring does not break cache');
 
 // Redis prefix isolation when Redis class is available and PING succeeds
-$previousPrefix = getenv('LOOM_REDIS_PREFIX');
+$previousPrefix = getenv('REDIS_PREFIX');
 $restorePrefix = $previousPrefix === false ? null : $previousPrefix;
 $redisReady = class_exists('Redis');
 if ($redisReady) {
@@ -218,7 +218,7 @@ if ($redisReady) {
 if ($redisReady) {
     try {
         $prefix = 'loom-cache-test-' . bin2hex(random_bytes(3)) . ':';
-        putenv('LOOM_REDIS_PREFIX=' . $prefix);
+        putenv('REDIS_PREFIX=' . $prefix);
         $redisOpts = new Loom\CacheOptions();
         $redisOpts->default = 'redis';
         $redisCache = new Loom\Cache($redisOpts, new Loom\CacheRegistration());
@@ -240,9 +240,9 @@ if ($redisReady) {
         Loom\Redis::command(['DEL', $ttlKey]);
     } finally {
         if ($restorePrefix === null) {
-            putenv('LOOM_REDIS_PREFIX');
+            putenv('REDIS_PREFIX');
         } else {
-            putenv('LOOM_REDIS_PREFIX=' . $restorePrefix);
+            putenv('REDIS_PREFIX=' . $restorePrefix);
         }
     }
 } else {

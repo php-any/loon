@@ -11,11 +11,11 @@ declare(strict_types=1);
 return [
     /**
      * 监听地址，类型为“主机:端口”字符串，不带 tcp://。
-     * 优先读取 LOOM_TCP_ADDRESS，未设置或为空时为 127.0.0.1:18088。
-     * 示例：LOOM_TCP_ADDRESS=0.0.0.0:9000；127.0.0.1 仅监听本机，0.0.0.0 监听全部 IPv4 网卡。
+     * 优先读取 TCP_ADDRESS，未设置或为空时为 127.0.0.1:18088。
+     * 示例：TCP_ADDRESS=0.0.0.0:9000；127.0.0.1 仅监听本机，0.0.0.0 监听全部 IPv4 网卡。
      * 根目录 .env 的同名值覆盖进程环境变量。
      */
-    'address' => (getenv('LOOM_TCP_ADDRESS') ?: '127.0.0.1:18088'),
+    'address' => (getenv('TCP_ADDRESS') ?: '127.0.0.1:18088'),
     /**
      * 业务处理器的完整类名，类型为字符串。每条消息在新的服务作用域里解析它，构造函数可注入服务。
      * 类需可自动加载，并提供 public function handle(array $message): array 方法。

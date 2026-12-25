@@ -183,7 +183,7 @@ final class Database
     }
 
     /**
-     * 校验 mysql: DSN。这里只检查写法，账号密码仍从 LOOM_MYSQL_USER、LOOM_MYSQL_PASSWORD 读取。
+     * 校验 mysql: DSN。账号密码使用当前连接配置或 DB_USERNAME、DB_PASSWORD。
      *
      * @param string $dsn mysql: 开头的 DSN。
      * @return void 无返回值；非 MySQL DSN 抛出 InvalidArgumentException。
@@ -193,7 +193,7 @@ final class Database
      */
     public function open(string $dsn): void
     {
-        self::mysqlDriverDsn($dsn, (string)getenv('LOOM_MYSQL_USER'), (string)getenv('LOOM_MYSQL_PASSWORD'));
+        self::mysqlDriverDsn($dsn, $this->username(), $this->password());
     }
 
     /**
@@ -325,11 +325,11 @@ final class Database
     }
 
     /**
-     * 读取这条连接在配置中的定义。只有 database.dsn 的旧配置会变成默认连接。
+     * 读取这条连接在配置中的定义。
      *
      * 参数：无。
      *
-     * @return array 该连接的 driver、dsn 或主机字段，以及可选的账号。
+     * @return array 该连接的 driver、主机字段，以及可选的账号。
      *
      * 内部调用示例（仅类内使用）：
      * @example $definition = $this->definition();
@@ -339,24 +339,13 @@ final class Database
         $name = $this->name();
         $connections = $this->config->get('database.connections');
         if (is_array($connections) && isset($connections[$name]) && is_array($connections[$name])) {
-            $definition = $connections[$name];
-            $dsn = $definition['dsn'] ?? null;
-            if (is_string($dsn) && $dsn !== '') {
-                return $definition;
-            }
-            return $this->applyUrl($definition);
-        }
-        $dsn = $this->config->get('database.dsn');
-        $default = $this->config->get('database.default');
-        $defaultName = is_string($default) && $default !== '' ? $default : 'mysql';
-        if (is_string($dsn) && $dsn !== '' && $name === $defaultName) {
-            return ['driver' => 'mysql', 'dsn' => $dsn];
+            return $connections[$name];
         }
         throw new \InvalidArgumentException('Unknown database connection: ' . $name);
     }
 
     /**
-     * 得到这条连接的 mysql: DSN。connect() 指定过的值优先。连接配置里的 dsn 非空时直接使用，并优先于 url；否则有 Laravel url 时用合并后的主机和库名。
+     * 得到这条连接的 mysql: DSN。connect() 指定过的值优先；否则由连接项里的 host、port、database 等字段组装。
      *
      * 参数：无。
      *
@@ -375,17 +364,6 @@ final class Database
         if ($driver !== 'mysql' && $driver !== 'mariadb') {
             throw new \InvalidArgumentException('Database requires a MySQL connection');
         }
-        $dsn = $definition['dsn'] ?? null;
-        if (is_string($dsn) && $dsn !== '') {
-            if (!str_starts_with($dsn, 'mysql:')) {
-                throw new \InvalidArgumentException('Database requires a MySQL DSN');
-            }
-            return $dsn;
-        }
-        $url = $definition['url'] ?? null;
-        if (is_string($url) && $url !== '') {
-            $definition = $this->applyUrl($definition);
-        }
         $database = (string)($definition['database'] ?? '');
         $charset = (string)($definition['charset'] ?? 'utf8mb4');
         $socket = (string)($definition['unix_socket'] ?? '');
@@ -398,57 +376,7 @@ final class Database
     }
 
     /**
-     * 把 Laravel 的 url 写回连接字段。url 里出现的用户、密码、主机、端口、库名、字符集和套接字覆盖同名配置。
-     *
-     * @param array $definition connections 中的一项。
-     * @return array 合并 url 之后的连接定义。url 不是 MySQL 时抛出 InvalidArgumentException。
-     *
-     * 内部调用示例（仅类内使用）：
-     * @example $definition = $this->applyUrl($definition);
-     */
-    private function applyUrl(array $definition): array
-    {
-        $url = $definition['url'] ?? null;
-        if (!is_string($url) || $url === '') {
-            return $definition;
-        }
-        $parsed = parse_url($url);
-        if ($parsed === false) {
-            throw new \InvalidArgumentException('Database requires a MySQL connection');
-        }
-        $scheme = strtolower((string)($parsed['scheme'] ?? ''));
-        if ($scheme !== '' && $scheme !== 'mysql') {
-            throw new \InvalidArgumentException('Database requires a MySQL connection');
-        }
-        if (isset($parsed['user'])) {
-            $definition['username'] = rawurldecode((string)$parsed['user']);
-        }
-        if (isset($parsed['pass'])) {
-            $definition['password'] = rawurldecode((string)$parsed['pass']);
-        }
-        if (isset($parsed['host']) && $parsed['host'] !== '') {
-            $definition['host'] = $parsed['host'];
-        }
-        if (isset($parsed['port'])) {
-            $definition['port'] = (string)$parsed['port'];
-        }
-        $path = (string)($parsed['path'] ?? '');
-        if ($path !== '' && $path !== '/') {
-            $definition['database'] = ltrim($path, '/');
-        }
-        if (isset($parsed['query'])) {
-            parse_str((string)$parsed['query'], $query);
-            foreach (['charset' => 'charset', 'unix_socket' => 'unix_socket'] as $from => $to) {
-                if (isset($query[$from]) && is_string($query[$from]) && $query[$from] !== '') {
-                    $definition[$to] = $query[$from];
-                }
-            }
-        }
-        return $definition;
-    }
-
-    /**
-     * 读取这条连接的用户名。配置缺这个键时使用 LOOM_MYSQL_USER。
+     * 读取这条连接的用户名。配置缺这个键时使用 DB_USERNAME。
      *
      * 参数：无。
      *
@@ -459,11 +387,11 @@ final class Database
      */
     private function username(): string
     {
-        return $this->credential('username', 'LOOM_MYSQL_USER');
+        return $this->credential('username', 'DB_USERNAME');
     }
 
     /**
-     * 读取这条连接的密码。配置缺这个键时使用 LOOM_MYSQL_PASSWORD。
+     * 读取这条连接的密码。配置缺这个键时使用 DB_PASSWORD。
      *
      * 参数：无。
      *
@@ -474,7 +402,7 @@ final class Database
      */
     private function password(): string
     {
-        return $this->credential('password', 'LOOM_MYSQL_PASSWORD');
+        return $this->credential('password', 'DB_PASSWORD');
     }
 
     /**
@@ -485,7 +413,7 @@ final class Database
      * @return string 配置中的字符串；环境变量也不存在时为空字符串。
      *
      * 内部调用示例（仅类内使用）：
-     * @example $user = $this->credential('username', 'LOOM_MYSQL_USER');
+     * @example $user = $this->credential('username', 'DB_USERNAME');
      */
     private function credential(string $key, string $env): string
     {

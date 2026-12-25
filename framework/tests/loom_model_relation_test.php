@@ -6,7 +6,7 @@ require dirname(__DIR__, 2) . '/framework/bootstrap.php';
 
 $configRoot = sys_get_temp_dir() . '/loom-relation-config-' . bin2hex(random_bytes(6));
 mkdir($configRoot . '/config', 0700, true);
-file_put_contents($configRoot . '/config/database.php', '<?php return ["dsn" => getenv("LOOM_DATABASE") ?: "mysql:host=127.0.0.1;dbname=loom_test"];');
+file_put_contents($configRoot . '/config/database.php', '<?php return ["default"=>"mysql","connections"=>["mysql"=>["driver"=>"mysql","host"=>getenv("DB_HOST")?:"127.0.0.1","port"=>getenv("DB_PORT")?:"3306","database"=>getenv("DB_DATABASE")?:"loom_test","username"=>getenv("DB_USERNAME")?:"","password"=>getenv("DB_PASSWORD")?:"","charset"=>getenv("DB_CHARSET")?:"utf8mb4"]]];');
 $scope = new \Loom\ServiceScope(new \Loom\Config($configRoot));
 
 #[\Database\Annotation\Table('rel_authors')]

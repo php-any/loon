@@ -97,7 +97,7 @@ npm run build
 - Loom 宿主区分 HTTP 请求与升级后的 WebSocket 生命周期。普通 HTTP 保留 10 秒请求超时；只有成功升级后才停止该请求计时并释放 HTTP 请求并发名额，WebSocket 仍受总连接数、消息大小、写超时和登录会话约束。连接保持期间通过 Redis `XREAD BLOCK` 等待事件并主动推送，不再周期性发送 `rotate` 或重新握手。对端关闭、会话撤销或真实网络故障时才释放连接；网络故障后前端退避重连。
 - 邮件和 Webhook 保留独立的 `admin:notify` 投递流程。
 
-开发环境先启动 Redis，或配置 `LOOM_REDIS_URL`。`scripts/dev-stack.ps1` 会检查 Redis；本机无运行中的 Redis 时可用 `scripts/dev-redis.ps1 -Executable <redis-server.exe>` 启动仅监听回环地址的开发实例。该实例不保存 Stream 到磁盘，重启后通过数据库收件箱恢复状态；脚本不会停止非自身启动的 Redis。生产环境应单独管理 Redis 的访问控制、持久化与运行状态。
+开发环境先启动 Redis，或配置 `REDIS_HOST` 等分项变量。`scripts/dev-stack.ps1` 会检查 Redis；本机无运行中的 Redis 时可用 `scripts/dev-redis.ps1 -Executable <redis-server.exe>` 启动仅监听回环地址的开发实例。该实例不保存 Stream 到磁盘，重启后通过数据库收件箱恢复状态；脚本不会停止非自身启动的 Redis。生产环境应单独管理 Redis 的访问控制、持久化与运行状态。
 
 真实集成测试（独立临时数据库、Redis 和 HTTP 服务）：
 

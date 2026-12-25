@@ -1,5 +1,5 @@
-param([string]$Origami = '', [string]$Python = 'python', [string]$DatabaseDsn = $env:LOOM_DATABASE)
-if (!$DatabaseDsn -or !$DatabaseDsn.StartsWith('mysql:')) { throw 'A disposable MySQL DatabaseDsn is required' }
+param([string]$Origami = '', [string]$Python = 'python')
+if (-not $env:DB_DATABASE) { throw 'DB_DATABASE must be set for disposable MySQL' }
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'scripts/runtime.ps1')
@@ -11,10 +11,10 @@ function Free-Port { $s=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback
 function Check($value,[string]$message) { if(!$value){throw $message} }
 $port=Free-Port; $smtpPort=Free-Port; $origin="http://127.0.0.1:$port"
 $saved=@{}
-foreach($key in @('LOOM_DATABASE','LOOM_ADDRESS','LOOM_SMTP_ADDRESS','LOOM_SMTP_FROM','LOOM_SMTP_TLS','LOOM_SMTP_USER')){$saved[$key]=[Environment]::GetEnvironmentVariable($key)}
+foreach($key in @('HTTP_ADDRESS','LOOM_SMTP_ADDRESS','LOOM_SMTP_FROM','LOOM_SMTP_TLS','LOOM_SMTP_USER')){$saved[$key]=[Environment]::GetEnvironmentVariable($key)}
 $server=$null;$smtp=$null
 try {
-    $env:LOOM_DATABASE=$DatabaseDsn; $env:LOOM_ADDRESS="127.0.0.1:$port"
+    $env:HTTP_ADDRESS="127.0.0.1:$port"
     $env:LOOM_SMTP_ADDRESS="127.0.0.1:$smtpPort";$env:LOOM_SMTP_FROM='noreply@example.test';$env:LOOM_SMTP_TLS='plain-local';$env:LOOM_SMTP_USER=''
     $smtp=Start-Process -FilePath (Get-Command $Python).Source -ArgumentList @('tests/fixtures/smtp.py',"$smtpPort","$prefix.mail") -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput "$prefix.smtp.out.log" -RedirectStandardError "$prefix.smtp.err.log" -PassThru
     $server=Start-Process -FilePath $runtime -ArgumentList @('loom.php','serve') -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput "$prefix.out.log" -RedirectStandardError "$prefix.err.log" -PassThru

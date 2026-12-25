@@ -105,12 +105,12 @@ mkdir($root . '/config', 0700, true);
 file_put_contents($root . '/timers.php', '<?php #[Loom\Timer(1)] final class FirstScopeTimer extends ScopeTimerProbe {} #[Loom\Timer(1)] final class SecondScopeTimer extends ScopeTimerProbe {}');
 require $root . '/timers.php';
 unlink($root . '/timers.php');
-$dsn = (string)getenv('LOOM_DATABASE');
+$databaseName = (string)getenv('DB_DATABASE');
 $otherName = null;
 $app = null;
 try {
     file_put_contents($root . '/config/probe.php', '<?php return ["label" => "scoped"];');
-    file_put_contents($root . '/config/database.php', '<?php return ["dsn" => getenv("LOOM_DATABASE") ?: "mysql:host=127.0.0.1;dbname=loom_test"];');
+    file_put_contents($root . '/config/database.php', '<?php return ["default"=>"mysql","connections"=>["mysql"=>["driver"=>"mysql","host"=>getenv("DB_HOST")?:"127.0.0.1","port"=>getenv("DB_PORT")?:"3306","database"=>getenv("DB_DATABASE")?:"loom_test","username"=>getenv("DB_USERNAME")?:"","password"=>getenv("DB_PASSWORD")?:"","charset"=>getenv("DB_CHARSET")?:"utf8mb4"]]];');
     $builder = Loom\Application::createBuilder($root);
     $builder->services->addSingleton(ScopeLog::class);
     $builder->services->addScoped(ScopeTracked::class);
@@ -179,11 +179,11 @@ try {
     scopeCheck($databaseA->query("SELECT id FROM scope_records WHERE name='pending'") === [], 'A failed transaction leaves no pending write');
 
     // 妯″瀷闈欐€佹煡璇娇鐢?run() 缁戝畾鐨勪綔鐢ㄥ煙 Database銆傜浜屼釜浣滅敤鍩熸敼杩炲彟涓€涓簱锛屼互渚垮尯鍒嗐€?
-    $otherName = preg_match('/dbname=([^;]+)/', $dsn, $matches) === 1 ? $matches[1] . '_b' : null;
-    scopeCheck($otherName !== null, 'LOOM_DATABASE names a database');
+    $otherName = $databaseName !== '' ? $databaseName . '_b' : null;
+    scopeCheck($otherName !== null, 'DB_DATABASE names a database');
     $databaseA->execute('CREATE DATABASE ' . $otherName);
     $databaseA->execute("UPDATE scope_records SET name='A'");
-    $databaseB->connect(preg_replace('/dbname=[^;]+/', 'dbname=' . $otherName, $dsn));
+    $databaseB->connect('mysql:host=' . (getenv('DB_HOST') ?: '127.0.0.1') . ';port=' . (getenv('DB_PORT') ?: '3306') . ';dbname=' . $otherName . ';charset=' . (getenv('DB_CHARSET') ?: 'utf8mb4'));
     $databaseB->execute('CREATE TABLE scope_records(id BIGINT PRIMARY KEY AUTO_INCREMENT, name TEXT NOT NULL)');
     $databaseB->execute("INSERT INTO scope_records(name) VALUES('B')");
     scopeReject(static fn () => ScopedRecord::first(), 'active service scope');

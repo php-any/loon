@@ -44,7 +44,6 @@ function checkModel(bool $condition, string $message): void
 }
 
 $database = new \Loom\Database(new \Loom\Config(dirname(__DIR__, 2)));
-$database->connect((string)getenv('LOOM_DATABASE'));
 $database->register('model_test');
 try {
     $native = \Database\DB::connection('model_test');

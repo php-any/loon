@@ -1,6 +1,6 @@
 # MySQL 与 Redis 存储
 
-框架数据库统一使用 MySQL，只接受 `mysql:` DSN。Redis 保存登录会话、任务队列的 Stream 消息、消费组待确认记录和执行租约。用户、订单、权限、菜单、通知、调度配置、任务历史和事务待投递记录保存在 MySQL。
+框架数据库统一使用 MySQL（由 `host`、`port`、`database` 等分项配置，运行时内部组装驱动 DSN）。Redis 保存登录会话、任务队列的 Stream 消息、消费组待确认记录和执行租约。用户、订单、权限、菜单、通知、调度配置、任务历史和事务待投递记录保存在 MySQL。
 
 MySQL 需要表达式默认值、CHECK 约束、InnoDB 和 `SKIP LOCKED`，部署目标为 MySQL 8.4 或更高版本。本次实际集成验证使用 MySQL 9.4.0 与 Redis 8.2.1。测试也使用 MySQL 隔离库，不提供其他数据库兼容路径。
 
@@ -15,11 +15,17 @@ docker compose --env-file .env -f compose.storage.yaml up -d
 Compose 使用本机端口 13306、16379 和持久化卷。根目录 `loom.php` 在启动时由 PHP 加载 `.env`，文件中的值优先于进程环境变量；HTTP、队列、调度和通知命令均使用此入口。例如 `.env`：
 
 ```dotenv
-LOOM_DATABASE="mysql:host=127.0.0.1;port=13306;dbname=loom;charset=utf8mb4"
-LOOM_MYSQL_USER=loom
-LOOM_MYSQL_PASSWORD=替换为实际密码
-LOOM_REDIS_URL=redis://:URL编码后的密码@127.0.0.1:16379/0
-LOOM_REDIS_PREFIX=loom:
+DB_HOST=127.0.0.1
+DB_PORT=13306
+DB_DATABASE=loom
+DB_USERNAME=loom
+DB_PASSWORD=替换为实际密码
+DB_CHARSET=utf8mb4
+REDIS_HOST=127.0.0.1
+REDIS_PORT=16379
+REDIS_PASSWORD=替换为实际密码
+REDIS_DB=0
+REDIS_PREFIX=loom:
 ```
 
 随后运行：
@@ -30,13 +36,13 @@ LOOM_REDIS_PREFIX=loom:
 ./scripts/dev-stack.ps1
 ```
 
-`config/database.php` 与 Laravel 相同，使用 `default`、`connections` 和 `env()`。默认连接是 `mysql`，可用 `DB_CONNECTION` 或 `LOOM_DB_CONNECTION` 改选。连接项使用 `url`、`host`、`port`、`database`、`username`、`password`、`unix_socket`、`charset`。`url` 写成 `mysql://user:secret@127.0.0.1:3306/loom?charset=utf8mb4` 时覆盖同项里的主机、库名和账号。`DB_HOST`、`DB_PORT`、`DB_DATABASE`、`DB_USERNAME`、`DB_PASSWORD`、`DB_SOCKET`、`DB_CHARSET` 未设置时，回退到对应的 `LOOM_DB_*` 和 `LOOM_MYSQL_USER`、`LOOM_MYSQL_PASSWORD`。`LOOM_DATABASE` 仍是 `mysql:host=127.0.0.1;port=3306;dbname=loom;charset=utf8mb4` 这种 DSN，放在默认 `mysql` 连接的 `dsn`。连接建立时直接使用这条 DSN，并优先于 `url` 和同项里的主机、库名。不要把密码写进这条 DSN。未声明连接的模型使用 `default`。其他库按同样的键追加到 `connections`。Redis 队列键使用默认连接的 mysql DSN 隔开不同的库。Redis 默认地址为 `redis://127.0.0.1:6379/0`；`LOOM_REDIS_URL` 可设置密码、ACL 用户、端口和数据库，TLS 使用 `rediss://`。不同环境或 MySQL 数据库须使用不同的 `LOOM_REDIS_PREFIX`。
+`config/database.php` 与 Laravel 相同，使用 `default`、`connections` 和 `env()`。默认连接是 `mysql`，可用 `DB_CONNECTION` 改选。连接项使用 `host`、`port`、`database`、`username`、`password`、`unix_socket`、`charset`，分别对应环境变量 `DB_HOST`、`DB_PORT`、`DB_DATABASE`、`DB_USERNAME`、`DB_PASSWORD`、`DB_SOCKET`、`DB_CHARSET`。不要用合并的 DSN 或 `DB_URL` 配置连接。未声明连接的模型使用 `default`。其他库按同样的键追加到 `connections`。Redis 队列键使用默认 MySQL 连接字段组装的 DSN 的 SHA-256 隔开不同的库。`config/redis.php` 使用 `REDIS_HOST`、`REDIS_PORT`、`REDIS_USERNAME`、`REDIS_PASSWORD`、`REDIS_DB`、`REDIS_TLS` 与 `REDIS_PREFIX`；运行时内部可组装连接 URL，用户侧只配置分项。不同环境或 MySQL 数据库须使用不同的 `REDIS_PREFIX`。
 
 MySQL 连接在驱动 DSN 里设置 `sql_mode` 和 `transaction_isolation`，物理连接建立时生效。当前配置只带 host、port、dbname 和 charset，不带 TLS；远程部署应使用可信私有网络或本地 TLS 隧道。
 
 Redis 传输直接复用 Origami 可选原生模块 `std/php/redis`，宿主在初始化时显式注册，部署需要重新构建匹配的 `loom` 程序。Loom 不再维护自有 RESP 客户端。连接在显式作用域内使用并关闭，原生模块处理超时、请求取消、认证和 TLS；不自动重试可能已被 Redis 执行的写操作。不宣称兼容完整 phpredis 或 Laravel Redis，也不启用原生模块尚未支持的持久连接池、Cluster、Sentinel 或自动 backoff。
 
-命名连接见 `config/redis.php`：`default` 连接名与历史 `LOOM_REDIS_URL` / `LOOM_REDIS_PREFIX` 一致。缓存 `redis` 存储可在 `stores.*.connection` 中引用连接名；队列见 `config/queue.php` 的 `connection`（Redis 连接）与可选 `name`（Stream 键后缀）。`Application::build()` 会把 `RedisOptions` 绑定到 `Redis::bindOptions()`，脚本侧 `Redis::command()` / `using()` 的 `$connection` 参数可显式选择命名连接。
+命名连接见 `config/redis.php`：`default` 连接名由 `REDIS_CONNECTION` 选择。缓存 `redis` 存储可在 `stores.*.connection` 中引用连接名；队列见 `config/queue.php` 的 `connection`（Redis 连接）与可选 `name`（Stream 键后缀）。`Application::build()` 会把 `RedisOptions` 绑定到 `Redis::bindOptions()`，脚本侧 `Redis::command()` / `using()` 的 `$connection` 参数可显式选择命名连接。
 
 ## 队列与会话语义
 
@@ -72,14 +78,16 @@ MySQL SQL 直接位于各迁移目录；原 `mysql/` 目录的 SQL 内容保持�
 
 已执行的迁移按 `up SQL + 空字节 + down SQL` 的原始字节计算 SHA-256，注释、空格和换行也参与校验。不要翻译或格式化历史 SQL；中文说明应写在文档中，结构变更应新增迁移。`loom/0004_model_columns` 表示 MySQL 已具备稳定的调度 id 和用户 auth_version 列；`studio/011_default_admin` 的回滚保留管理员及后续账户修改。这两处历史英文注释必须保留，否则启动会报告 `Migration drift`。两个迁移目录均通过 `.gitattributes` 禁止自动转换换行。
 
-`tests/e2e/admin.ps1`、`tests/e2e/account.ps1` 和 `tests/e2e/release-demo.ps1` 支持 `-DatabaseDsn`。分别使用独立空库，并配置测试 MySQL 凭据、Redis URL 与唯一前缀：
+E2E 与集成测试继承进程环境中的 `DB_*` 与 `REDIS_*`（`scripts/test-storage.ps1` 会为每个套件设置独立库名与 `REDIS_PREFIX`）。手动运行示例：
 
 ```powershell
-./tests/e2e/admin.ps1 -DatabaseDsn 'mysql:host=127.0.0.1;port=13306;dbname=loom_test_admin;charset=utf8mb4'
-./tests/e2e/account.ps1 -DatabaseDsn 'mysql:host=127.0.0.1;port=13306;dbname=loom_test_account;charset=utf8mb4'
-./tests/e2e/release-demo.ps1 -DatabaseDsn 'mysql:host=127.0.0.1;port=13306;dbname=loom_test_release;charset=utf8mb4'
 $env:LOOM_TEST_MYSQL = '1'
-# 以下每个测试分别设置 LOOM_DATABASE 指向另一个空库，并配置唯一 Redis 前缀。
+$env:DB_HOST = '127.0.0.1'
+$env:DB_PORT = '13306'
+$env:DB_DATABASE = 'loom_test_admin'
+$env:DB_USERNAME = 'loom'
+$env:DB_PASSWORD = 'secret'
+# 以下每个测试分别设置 DB_DATABASE 指向另一个空库，并配置唯一 Redis 前缀。
 ./build/loom.exe tests/integration/loom_operations_test.php
 ./build/loom.exe tests/integration/loom_mysql_redis_test.php
 ```

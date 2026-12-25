@@ -22,11 +22,17 @@ if ($Stop) { & "$PSScriptRoot/dev-server.ps1" -Stop; & "$PSScriptRoot/dev-redis.
 & "$PSScriptRoot/dev-redis.ps1"
 $runtime=Resolve-LoomRuntime $Origami
 $saved=@{}
-foreach ($name in @('LOOM_DATABASE','LOOM_TCP_ADDRESS','LOOM_GRPC_ADDRESS')) { $saved[$name]=[Environment]::GetEnvironmentVariable($name) }
+foreach ($name in @('DB_DATABASE','TCP_ADDRESS','GRPC_ADDRESS')) { $saved[$name]=[Environment]::GetEnvironmentVariable($name) }
 $started=@(); $entries=@(); $httpStarted=$false
 try {
-    if ($Database) { $env:LOOM_DATABASE=$Database }
-    $env:LOOM_TCP_ADDRESS=$TcpAddress; $env:LOOM_GRPC_ADDRESS=$GrpcAddress
+    if ($Database) {
+        if ($Database -match '^mysql:') {
+            if ($Database -match 'dbname=([^;]+)') { $env:DB_DATABASE = $Matches[1] }
+        } else {
+            $env:DB_DATABASE = $Database
+        }
+    }
+    $env:TCP_ADDRESS=$TcpAddress; $env:GRPC_ADDRESS=$GrpcAddress
     & "$PSScriptRoot/dev-server.ps1" -Origami $runtime -Address $Address -Database $Database
     $httpStarted=$true
     # 启动数据库工作进程之前，先确认 HTTP 服务就绪且迁移完成。
