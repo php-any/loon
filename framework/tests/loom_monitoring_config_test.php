@@ -157,25 +157,25 @@ monitoringConfigCheck($response->toArray()['status'] === 403, 'dashboard forbidd
 
 // env 1/0 → bool（bindOptional 不抛类型错）
 $envRoot = dirname(__DIR__, 2);
-$previousDash = getenv('LOOM_MONITORING_DASHBOARD');
-$previousEnabled = getenv('LOOM_MONITORING_ENABLED');
-putenv('LOOM_MONITORING_DASHBOARD=1');
-putenv('LOOM_MONITORING_ENABLED=0');
+$previousDash = getenv('MONITORING_DASHBOARD');
+$previousEnabled = getenv('MONITORING_ENABLED');
+putenv('MONITORING_DASHBOARD=1');
+putenv('MONITORING_ENABLED=0');
 $envConfig = new Loom\Config($envRoot);
 $envConfig->load();
 $envOpts = (new Loom\Options($envConfig))->bindOptional(Loom\Monitoring\MonitoringOptions::class, 'monitoring');
 $envOpts->finalize();
-monitoringConfigCheck($envOpts->dashboard->enabled === true, 'LOOM_MONITORING_DASHBOARD=1');
-monitoringConfigCheck($envOpts->enabled === false, 'LOOM_MONITORING_ENABLED=0');
+monitoringConfigCheck($envOpts->dashboard->enabled === true, 'MONITORING_DASHBOARD=1');
+monitoringConfigCheck($envOpts->enabled === false, 'MONITORING_ENABLED=0');
 if ($previousDash === false) {
-    putenv('LOOM_MONITORING_DASHBOARD');
+    putenv('MONITORING_DASHBOARD');
 } else {
-    putenv('LOOM_MONITORING_DASHBOARD=' . $previousDash);
+    putenv('MONITORING_DASHBOARD=' . $previousDash);
 }
 if ($previousEnabled === false) {
-    putenv('LOOM_MONITORING_ENABLED');
+    putenv('MONITORING_ENABLED');
 } else {
-    putenv('LOOM_MONITORING_ENABLED=' . $previousEnabled);
+    putenv('MONITORING_ENABLED=' . $previousEnabled);
 }
 
 // ApplicationBuilder：Monitoring + Database 同作用域无循环依赖

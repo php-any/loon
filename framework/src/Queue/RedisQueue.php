@@ -25,7 +25,7 @@ final class RedisQueue implements QueueBackend
     public function consumer(): string
     {
         if ($this->consumer === null) {
-            $configured = getenv('LOOM_QUEUE_CONSUMER');
+            $configured = getenv('QUEUE_CONSUMER');
             $this->consumer = is_string($configured) && $configured !== ''
                 ? $configured
                 : 'worker-' . getmypid() . '-' . bin2hex(random_bytes(6));

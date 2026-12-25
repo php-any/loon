@@ -12,11 +12,16 @@ final class RedisOptions
     public string $default = 'default';
 
     /**
-     * @var array<string, array{url?: string, prefix?: string}>
+     * @var array<string, array{host?: string, port?: int|string, username?: string, password?: string, database?: int|string, tls?: bool|string, prefix?: string}>
      */
     public array $connections = [
         'default' => [
-            'url' => 'redis://127.0.0.1:6379/0',
+            'host' => '127.0.0.1',
+            'port' => '6379',
+            'username' => '',
+            'password' => '',
+            'database' => '0',
+            'tls' => false,
             'prefix' => 'loom:',
         ],
     ];
@@ -30,26 +35,62 @@ final class RedisOptions
         if (!is_array($config)) {
             throw new \LogicException('Unknown Redis connection: ' . $name);
         }
-        $url = (string)($config['url'] ?? '');
-        if ($url === '') {
-            $url = getenv('LOOM_REDIS_URL') ?: 'redis://127.0.0.1:6379/0';
-        }
         $prefix = (string)($config['prefix'] ?? '');
         if ($prefix === '') {
-            $envPrefix = getenv('LOOM_REDIS_PREFIX');
+            $envPrefix = getenv('REDIS_PREFIX');
             $prefix = ($envPrefix === false || $envPrefix === '') ? 'loom:' : $envPrefix;
         }
-        return ['url' => $url, 'prefix' => $prefix];
+        return ['url' => self::buildUrl($config), 'prefix' => $prefix];
     }
 
     public static function fromEnvironment(): self
     {
         $options = new self();
-        $envPrefix = getenv('LOOM_REDIS_PREFIX');
+        $envPrefix = getenv('REDIS_PREFIX');
         $options->connections['default'] = [
-            'url' => getenv('LOOM_REDIS_URL') ?: 'redis://127.0.0.1:6379/0',
+            'host' => getenv('REDIS_HOST') ?: '127.0.0.1',
+            'port' => getenv('REDIS_PORT') ?: '6379',
+            'username' => getenv('REDIS_USERNAME') ?: '',
+            'password' => getenv('REDIS_PASSWORD') ?: '',
+            'database' => getenv('REDIS_DB') ?: '0',
+            'tls' => self::envTls('REDIS_TLS'),
             'prefix' => ($envPrefix === false || $envPrefix === '') ? 'loom:' : $envPrefix,
         ];
         return $options;
+    }
+
+    /**
+     * @param array{host?: string, port?: int|string, username?: string, password?: string, database?: int|string, tls?: bool|string} $config
+     */
+    public static function buildUrl(array $config): string
+    {
+        $tls = $config['tls'] ?? false;
+        if (is_string($tls)) {
+            $tls = in_array(strtolower($tls), ['1', 'true', 'yes', 'on'], true);
+        }
+        $scheme = $tls ? 'rediss' : 'redis';
+        $host = (string)($config['host'] ?? '127.0.0.1');
+        $port = (string)($config['port'] ?? '6379');
+        $database = (string)($config['database'] ?? '0');
+        $user = (string)($config['username'] ?? '');
+        $pass = (string)($config['password'] ?? '');
+        $auth = '';
+        if ($user !== '' && $pass !== '') {
+            $auth = rawurlencode($user) . ':' . rawurlencode($pass) . '@';
+        } elseif ($user !== '') {
+            $auth = rawurlencode($user) . '@';
+        } elseif ($pass !== '') {
+            $auth = ':' . rawurlencode($pass) . '@';
+        }
+        return $scheme . '://' . $auth . $host . ':' . $port . '/' . $database;
+    }
+
+    private static function envTls(string $name): bool
+    {
+        $value = getenv($name);
+        if ($value === false || $value === '') {
+            return false;
+        }
+        return in_array(strtolower($value), ['1', 'true', 'yes', 'on'], true);
     }
 }

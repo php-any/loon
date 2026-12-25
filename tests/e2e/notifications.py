@@ -84,15 +84,22 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--runtime', default=str(ROOT / 'build/loom.exe'))
     parser.add_argument('--redis', required=True)
-    parser.add_argument('--database-dsn', default=os.environ.get('LOOM_DATABASE'))
     args = parser.parse_args()
-    if not args.database_dsn or not args.database_dsn.startswith('mysql:'):
-        parser.error('A disposable MySQL --database-dsn is required')
+    if not os.environ.get('DB_DATABASE'):
+        parser.error('DB_DATABASE must be set for disposable MySQL')
     port, redis_port = free_port(), free_port()
     origin = f'http://127.0.0.1:{port}'
     processes, sockets = [], []
     with tempfile.TemporaryDirectory(prefix='loom-notifications-') as tmp:
-        env = dict(os.environ, LOOM_ADDRESS=f'127.0.0.1:{port}', LOOM_DATABASE=args.database_dsn, LOOM_REDIS_URL=f'redis://127.0.0.1:{redis_port}/0', LOOM_REDIS_PREFIX='test-notification:', LOOM_ADMIN_INITIAL_PASSWORD='admin test password')
+        env = dict(
+            os.environ,
+            HTTP_ADDRESS=f'127.0.0.1:{port}',
+            REDIS_HOST='127.0.0.1',
+            REDIS_PORT=str(redis_port),
+            REDIS_DB='0',
+            REDIS_PREFIX='test-notification:',
+            LOOM_ADMIN_INITIAL_PASSWORD='admin test password',
+        )
         config = Path(tmp) / 'redis.conf'
         config.write_text(f'bind 127.0.0.1\nport {redis_port}\nsave ""\nappendonly no\n')
         with open(Path(tmp) / 'services.log', 'wb') as log:

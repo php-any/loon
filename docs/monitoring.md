@@ -26,11 +26,11 @@ Loom 把一次 **ServiceScope** 内的 HTTP 输入输出、SQL、命令结果与
 
 | 变量 | 含义 |
 |------|------|
-| `LOOM_MONITORING_ENABLED` | 是否采集（默认 `true`） |
-| `LOOM_MONITORING_DRIVER` | `log` / `database` / `null`（默认 `log`） |
-| `LOOM_MONITORING_DASHBOARD` | 是否注册 SSR 与 JSON API（默认 `false`） |
+| `MONITORING_ENABLED` | 是否采集（默认 `true`） |
+| `MONITORING_DRIVER` | `log` / `database` / `null`（默认 `log`） |
+| `MONITORING_DASHBOARD` | 是否注册 SSR 与 JSON API（默认 `false`） |
 
-启用可查询仪表盘需 **`LOOM_MONITORING_DRIVER=database`**、执行 **`migrate:up`**、**`LOOM_MONITORING_DASHBOARD=1`**，并在 `loom.php` 的 `build()` 前登记 `$builder->monitoring->authorize(...)`（示例应用使用 `monitor.view`）。默认关闭仪表盘，避免未鉴权环境暴露会话细节。
+启用可查询仪表盘需 **`MONITORING_DRIVER=database`**、执行 **`migrate:up`**、**`MONITORING_DASHBOARD=1`**，并在 `loom.php` 的 `build()` 前登记 `$builder->monitoring->authorize(...)`（示例应用使用 `monitor.view`）。默认关闭仪表盘，避免未鉴权环境暴露会话细节。
 
 布尔项使用 `env_bool()`，支持 `1` / `0`（以及 `true`/`false`）。`bindOptional` 后 `MonitoringOptions::finalize()` 会为仪表盘 URL（含 `/monitoring/api/*`）自动追加 `ignore_paths`。
 

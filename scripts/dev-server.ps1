@@ -20,10 +20,16 @@ $runtime=Resolve-LoomRuntime $Origami
 foreach ($directory in @('storage/run','storage/logs')) {
     New-Item -ItemType Directory -Force -Path (Join-Path $root $directory) | Out-Null
 }
-$oldAddress=$env:LOOM_ADDRESS; $oldDatabase=$env:LOOM_DATABASE
+$oldAddress=$env:HTTP_ADDRESS; $oldDatabase=$env:DB_DATABASE
 try {
-    $env:LOOM_ADDRESS=$Address
-    if ($Database -ne '') { $env:LOOM_DATABASE=$Database }
+    $env:HTTP_ADDRESS=$Address
+    if ($Database -ne '') {
+        if ($Database -match '^mysql:') {
+            if ($Database -match 'dbname=([^;]+)') { $env:DB_DATABASE = $Matches[1] }
+        } else {
+            $env:DB_DATABASE = $Database
+        }
+    }
     $server=Start-Process -FilePath $runtime -ArgumentList @('loom.php','serve') -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'storage/logs/dev-server.out.log') -RedirectStandardError (Join-Path $root 'storage/logs/dev-server.err.log') -PassThru
     $state=@{pid=$server.Id; executable=$runtime; started=$server.StartTime.ToUniversalTime().ToString('o')}
     $state | ConvertTo-Json | Set-Content -LiteralPath $statePath
@@ -48,5 +54,5 @@ try {
     }
     Write-Host "Loom: http://$Address (PID $($server.Id))"
 } finally {
-    $env:LOOM_ADDRESS=$oldAddress; $env:LOOM_DATABASE=$oldDatabase
+    $env:HTTP_ADDRESS=$oldAddress; $env:DB_DATABASE=$oldDatabase
 }

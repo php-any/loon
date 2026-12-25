@@ -1,5 +1,5 @@
-param([string]$Origami='', [string]$DatabaseDsn = $env:LOOM_DATABASE)
-if (!$DatabaseDsn -or !$DatabaseDsn.StartsWith('mysql:')) { throw 'A disposable MySQL DatabaseDsn is required' }
+param([string]$Origami='')
+if (-not $env:DB_DATABASE) { throw 'DB_DATABASE must be set for disposable MySQL' }
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'scripts/runtime.ps1')
@@ -8,7 +8,7 @@ $runtime=Resolve-LoomRuntime $Origami
 $tag=[guid]::NewGuid().ToString('N')
 $prefix=Join-Path $root "storage/testing/background-$tag"
 New-Item -ItemType Directory -Force (Split-Path $prefix) | Out-Null
-$oldDatabase=$env:LOOM_DATABASE; $oldAddress=$env:LOOM_ADDRESS
+$oldAddress=$env:HTTP_ADDRESS
 $processes=@(); $artifacts=@()
 function Wait-Until([scriptblock]$Check,[int]$Seconds,[string]$Message) {
     $deadline=[datetime]::UtcNow.AddSeconds($Seconds)
@@ -18,8 +18,8 @@ function Wait-Until([scriptblock]$Check,[int]$Seconds,[string]$Message) {
 try {
     $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
     $listener.Start(); $port=$listener.LocalEndpoint.Port; $listener.Stop()
-    $env:LOOM_DATABASE=$DatabaseDsn; $env:LOOM_ADDRESS="127.0.0.1:$port"
-    $origin="http://$($env:LOOM_ADDRESS)"
+    $env:HTTP_ADDRESS="127.0.0.1:$port"
+    $origin="http://$($env:HTTP_ADDRESS)"
     foreach ($command in @('serve','queue:work','schedule:work')) {
         $name=$command.Replace(':','-'); $out="$prefix-$name.out.log"; $err="$prefix-$name.err.log"
         $artifacts+=@($out,$err)
@@ -51,7 +51,7 @@ try {
     Write-Host 'Live timer, delayed queue consumption, real Cron execution and stale worker status: OK'
 } finally {
     foreach ($process in $processes) { if (!$process.HasExited) { Stop-Process -Id $process.Id; $process.WaitForExit() } }
-    $env:LOOM_DATABASE=$oldDatabase; $env:LOOM_ADDRESS=$oldAddress
+    $env:HTTP_ADDRESS=$oldAddress
     foreach ($file in $artifacts) { Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue }
 }
 

@@ -23,7 +23,8 @@ def start(runtime, protocol, stack):
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
-    env = dict(os.environ, **{f'LOOM_{protocol.upper()}_ADDRESS': f'127.0.0.1:{port}'})
+    address_key = 'TCP_ADDRESS' if protocol == 'tcp' else 'GRPC_ADDRESS'
+    env = dict(os.environ, **{address_key: f'127.0.0.1:{port}'})
     log = tempfile.TemporaryFile()
     process = subprocess.Popen([runtime, 'loom.php', protocol + ':serve'], cwd=ROOT,
                                env=env, stdout=log, stderr=log,

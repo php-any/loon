@@ -29,7 +29,7 @@ $mysqlConfig = Join-Path $directory 'mysql.ini'
 $redisConfig = Join-Path $directory 'redis.conf'
 $mysqlProcess = $null; $redisProcess = $null
 $saved = @{}
-foreach ($name in @('LOOM_ENV_FILE','LOOM_TEST_MYSQL','LOOM_DATABASE','LOOM_MYSQL_USER','LOOM_MYSQL_PASSWORD','LOOM_REDIS_URL','LOOM_REDIS_PREFIX','MYSQL_PWD','REDISCLI_AUTH')) {
+foreach ($name in @('LOOM_ENV_FILE','LOOM_TEST_MYSQL','DB_HOST','DB_PORT','DB_DATABASE','DB_USERNAME','DB_PASSWORD','DB_CHARSET','REDIS_HOST','REDIS_PORT','REDIS_PASSWORD','REDIS_DB','REDIS_PREFIX','MYSQL_PWD','REDISCLI_AUTH')) {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 $report = [ordered]@{ started = [datetime]::UtcNow.ToString('o'); status = 'running'; mysql = ''; redis = ''; suites = @() }
@@ -47,8 +47,17 @@ function Run-Suite([string]$name, [scriptblock]$test) {
     if ($name -notin $Suites) { return }
     $database = 'loom_di_' + $tag.Substring(0, 8) + '_' + $name.Replace('-', '_')
     Mysql-Query "CREATE DATABASE $database CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" | Out-Null
-    $env:LOOM_DATABASE = "mysql:host=127.0.0.1;port=$mysqlPort;dbname=$database;charset=utf8mb4"
-    $env:LOOM_REDIS_PREFIX = "loom-test:${tag}:${name}:"
+    $env:DB_HOST = '127.0.0.1'
+    $env:DB_PORT = "$mysqlPort"
+    $env:DB_DATABASE = $database
+    $env:DB_USERNAME = 'root'
+    $env:DB_PASSWORD = $mysqlPassword
+    $env:DB_CHARSET = 'utf8mb4'
+    $env:REDIS_HOST = '127.0.0.1'
+    $env:REDIS_PORT = "$redisPort"
+    $env:REDIS_PASSWORD = $redisPassword
+    $env:REDIS_DB = '0'
+    $env:REDIS_PREFIX = "loom-test:${tag}:${name}:"
     Write-Host "[$name] MySQL database: $database; isolated Redis prefix"
     & $test
     $report.suites += $name
@@ -108,9 +117,6 @@ appendonly no
         $report.redis = (($info | Where-Object { $_ -like 'redis_version:*' }) -replace '^redis_version:', '').Trim()
     } else { $report.redis = 'not required by selected suites' }
     $env:LOOM_TEST_MYSQL = '1'
-    $env:LOOM_MYSQL_USER = 'root'
-    $env:LOOM_MYSQL_PASSWORD = $mysqlPassword
-    $env:LOOM_REDIS_URL = "redis://:${redisPassword}@127.0.0.1:$redisPort/0"
     Write-Host "Native MySQL $($report.mysql), Redis $($report.redis)"
     Run-Suite 'scripts' {
         & $runtime tests/run.php
@@ -122,13 +128,13 @@ appendonly no
             if ($LASTEXITCODE -ne 0) { throw "Integration suite failed: $suite" }
         }
     }
-    Run-Suite 'admin_http' { & "$root/tests/e2e/admin.ps1" -Origami $runtime -DatabaseDsn $env:LOOM_DATABASE }
-    Run-Suite 'account_http' { & "$root/tests/e2e/account.ps1" -Origami $runtime -Python $Python -DatabaseDsn $env:LOOM_DATABASE }
-    Run-Suite 'release_protocols' { & "$root/tests/e2e/release-demo.ps1" -Origami $runtime -DatabaseDsn $env:LOOM_DATABASE }
+    Run-Suite 'admin_http' { & "$root/tests/e2e/admin.ps1" -Origami $runtime }
+    Run-Suite 'account_http' { & "$root/tests/e2e/account.ps1" -Origami $runtime -Python $Python }
+    Run-Suite 'release_protocols' { & "$root/tests/e2e/release-demo.ps1" -Origami $runtime }
     foreach ($suite in @('http', 'background', 'isolation')) {
-        Run-Suite $suite { & "$root/tests/e2e/$suite.ps1" -Origami $runtime -DatabaseDsn $env:LOOM_DATABASE }
+        Run-Suite $suite { & "$root/tests/e2e/$suite.ps1" -Origami $runtime }
     }
-    Run-Suite 'model_isolation' { & "$root/tests/e2e/isolation.ps1" -Origami $runtime -DatabaseDsn $env:LOOM_DATABASE -HttpOnly }
+    Run-Suite 'model_isolation' { & "$root/tests/e2e/isolation.ps1" -Origami $runtime -HttpOnly }
     foreach ($suite in @('protocols', 'network_limits')) {
         Run-Suite $suite {
             & $Python "$root/tests/e2e/$suite.py" --origami $runtime
@@ -136,7 +142,7 @@ appendonly no
         }
     }
     Run-Suite 'notifications' {
-        & $Python "$root/tests/e2e/notifications.py" --runtime $runtime --redis $redis --database-dsn $env:LOOM_DATABASE
+        & $Python "$root/tests/e2e/notifications.py" --runtime $runtime --redis $redis
         if ($LASTEXITCODE -ne 0) { throw 'Notification suite failed' }
     }
     $report.status = 'passed'

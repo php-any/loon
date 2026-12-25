@@ -12,7 +12,7 @@
 
 ## TCP
 
-`./build/loom.exe tcp:serve` 使用 `Net\Tcp\Server`，默认地址 `127.0.0.1:18088`，可用 `LOOM_TCP_ADDRESS` 覆盖。`config/tcp.php` 的 `handler` 指定处理类，`TcpServer` 每条消息开一个作用域，从中解析该类并调用 `handle(array $message): array`；处理器位于 `app/Tcp/Handlers`，构造函数可注入服务。
+`./build/loom.exe tcp:serve` 使用 `Net\Tcp\Server`，默认地址 `127.0.0.1:18088`，可用 `TCP_ADDRESS` 覆盖。`config/tcp.php` 的 `handler` 指定处理类，`TcpServer` 每条消息开一个作用域，从中解析该类并调用 `handle(array $message): array`；处理器位于 `app/Tcp/Handlers`，构造函数可注入服务。
 
 每行一个 JSON 对象，LF 分隔并接受 CRLF。支持拆包和多帧粘包；每次按剩余容量读取，帧超过 1 MiB（不含 LF，包含可选 CR）或 EOF 前没有完整行时关闭连接。无效 JSON 返回 `invalid_message`，允许继续发送下一行。响应每行不超过 4 MiB，每连接最多处理 100 条消息。
 
@@ -27,7 +27,7 @@
 
 ## gRPC
 
-`./build/loom.exe grpc:serve` 使用 `Net\Grpc\Schema` 和 `Net\Grpc\Server`，默认地址 `127.0.0.1:18089`，可用 `LOOM_GRPC_ADDRESS` 覆盖。真实 HTTP/2 与 Protobuf 传输支持 unary RPC、标准 proto imports、v1/v1alpha 反射、gzip、客户端取消和截止时间。
+`./build/loom.exe grpc:serve` 使用 `Net\Grpc\Schema` 和 `Net\Grpc\Server`，默认地址 `127.0.0.1:18089`，可用 `GRPC_ADDRESS` 覆盖。真实 HTTP/2 与 Protobuf 传输支持 unary RPC、标准 proto imports、v1/v1alpha 反射、gzip、客户端取消和截止时间。
 
 标准库编译配置和生成清单中的 proto，并把每次调用交给独立 RequestVM。`Loom\GrpcServer` 使用 `Call::method()`、`requestJson()`、`respondJson()`、`fail()`；ProtoJSON 在 std 与脚本之间传递，网络上仍是 Protobuf。普通消息用关联数组，wrapper 等类型遵循 ProtoJSON 标量表示。`Loom\Grpc\Dispatcher` 完成业务分派与状态映射：应用在 `loom.php` 里用 `$app->mapGrpc('/pkg.Service/Method', [类, 方法])` 登记方法，生成清单 `generated/grpc/routes.json` 补齐其余方法，显式映射优先于生成清单。不加载路由 PHP 文件；没有调用 `mapGrpc()` 的应用只能使用生成清单里的方法。gRPC 每次调用由 `GrpcServer` 开一个作用域，服务类从中解析。
 

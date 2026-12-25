@@ -91,15 +91,15 @@ try {
     $runtimeServices->get(\Loom\Database::class)->execute('INSERT INTO studio_tasks(user_id,title) VALUES(?,?)', [$owner, 'MySQL task']);
     $before = time();
     $delayed = $runtimeServices->get(\Loom\Queue::class)->dispatch('studio.digest', [], $owner, 10);
-    $dsn = getenv('LOOM_DATABASE');
+    $databaseName = getenv('DB_DATABASE');
     try {
-        putenv('LOOM_DATABASE=' . preg_replace('/dbname=([^;]+)/', 'dbname=$1_other', $dsn));
+        putenv('DB_DATABASE=' . $databaseName . '_other');
         $foreignConfig = new \Loom\Config(dirname(__DIR__, 2));
         $foreignConfig->load();
         $foreignQueue = new \Loom\RedisQueue($foreignConfig);
         $foreignKeys = $foreignQueue->keys();
     } finally {
-        putenv('LOOM_DATABASE=' . $dsn);
+        putenv('DB_DATABASE=' . $databaseName);
     }
     Redis::eval(file_get_contents(dirname(__DIR__, 2) . '/framework/resources/queue/initialize.lua'), $foreignKeys);
     $foreignPayload = json_encode(['id' => $delayed, 'kind' => 'foreign.job', 'payload' => [], 'owner' => 999, 'attempt' => 1], JSON_THROW_ON_ERROR);

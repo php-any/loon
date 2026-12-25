@@ -1,13 +1,13 @@
-param([string]$Origami='', [string]$DatabaseDsn=$env:LOOM_DATABASE)
-if (!$DatabaseDsn -or !$DatabaseDsn.StartsWith('mysql:')) { throw 'A disposable MySQL DatabaseDsn is required' }
+param([string]$Origami='')
+if (-not $env:DB_DATABASE) { throw 'DB_DATABASE must be set for disposable MySQL' }
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'scripts/runtime.ps1')
 $runtime=Resolve-LoomRuntime $Origami
 $tag=[guid]::NewGuid().ToString('N'); $prefix=Join-Path $root "storage/testing/release-$tag"
 New-Item -ItemType Directory -Force (Split-Path $prefix) | Out-Null
-$oldDb=$env:LOOM_DATABASE; $oldAddress=$env:LOOM_ADDRESS; $processes=@(); $artifacts=@()
-$oldTcp=$env:LOOM_TCP_ADDRESS; $oldGrpc=$env:LOOM_GRPC_ADDRESS
+$oldAddress=$env:HTTP_ADDRESS; $processes=@(); $artifacts=@()
+$oldTcp=$env:TCP_ADDRESS; $oldGrpc=$env:GRPC_ADDRESS
 $success=$false
 function Check($condition,[string]$message) { if (!$condition) { throw $message } }
 function Call([string]$path,[string]$method='GET',$body=$null,$session=$client,$csrf=$script:csrf) {
@@ -26,9 +26,9 @@ function Wait-Reports([int]$count,[int]$seconds) {
 }
 try {
     $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0);$listener.Start();$port=$listener.LocalEndpoint.Port;$listener.Stop()
-    $env:LOOM_DATABASE=$DatabaseDsn;$env:LOOM_ADDRESS="127.0.0.1:$port";$origin="http://$($env:LOOM_ADDRESS)"
+    $env:HTTP_ADDRESS="127.0.0.1:$port";$origin="http://$($env:HTTP_ADDRESS)"
     $reserved=@()
-    foreach($name in @('LOOM_TCP_ADDRESS','LOOM_GRPC_ADDRESS')) {
+    foreach($name in @('TCP_ADDRESS','GRPC_ADDRESS')) {
         $socket=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0);$socket.Start();$reserved+= $socket
         [Environment]::SetEnvironmentVariable($name,"127.0.0.1:$($socket.LocalEndpoint.Port)")
     }
@@ -109,8 +109,8 @@ try {
     $success=$true
 } finally {
     foreach($process in $processes){if(!$process.HasExited){Stop-Process -Id $process.Id;$process.WaitForExit()}}
-    $env:LOOM_DATABASE=$oldDb;$env:LOOM_ADDRESS=$oldAddress
-    $env:LOOM_TCP_ADDRESS=$oldTcp;$env:LOOM_GRPC_ADDRESS=$oldGrpc
+    $env:HTTP_ADDRESS=$oldAddress
+    $env:TCP_ADDRESS=$oldTcp;$env:GRPC_ADDRESS=$oldGrpc
     if($success){foreach($file in $artifacts){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}}
     else {Write-Host "Failure artifacts retained: $prefix"}
 }

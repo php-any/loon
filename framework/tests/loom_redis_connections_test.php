@@ -5,8 +5,10 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/bootstrap.php';
 
 $options = new Loom\RedisOptions();
-$options->connections['cache'] = ['url' => 'redis://127.0.0.1:6379/1', 'prefix' => 'cache:'];
-$options->connections['default']['url'] = 'redis://127.0.0.1:6379/0';
+$options->connections['cache'] = ['host' => '127.0.0.1', 'port' => '6379', 'database' => '1', 'prefix' => 'cache:'];
+$options->connections['default']['host'] = '127.0.0.1';
+$options->connections['default']['port'] = '6379';
+$options->connections['default']['database'] = '0';
 $options->connections['default']['prefix'] = 'loom:';
 $previousRedisOptions = Loom\Redis::bindOptions($options);
 try {

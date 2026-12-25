@@ -23,11 +23,13 @@ class DatabaseDefaultModel extends \Loom\Model
 
 $config = new \Loom\Config(dirname(__DIR__, 2));
 $database = new \Loom\Database($config);
-$previous = getenv('LOOM_DATABASE');
-$previousUrl = getenv('DB_URL');
+$envKeys = ['DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'DB_CHARSET', 'DB_CONNECTION'];
+$previous = [];
+foreach ($envKeys as $key) {
+    $previous[$key] = getenv($key);
+}
 try {
     foreach (['storage/database/test.db', ':memory:', 'pgsql:host=localhost;dbname=test'] as $dsn) {
-        putenv('LOOM_DATABASE=' . $dsn);
         $rejected = false;
         try {
             $database->open($dsn);
@@ -38,55 +40,56 @@ try {
             throw new RuntimeException('Database must reject non-MySQL DSNs before connecting');
         }
     }
-    $dsn = 'mysql:host=127.0.0.1;port=13306;dbname=test;charset=utf8mb4';
-    putenv('LOOM_DATABASE=' . $dsn);
-    putenv('DB_URL=mysql://other:secret@10.9.9.9:3309/other');
+    putenv('DB_HOST=127.0.0.1');
+    putenv('DB_PORT=13306');
+    putenv('DB_DATABASE=test');
+    putenv('DB_CHARSET=utf8mb4');
     $config = new \Loom\Config(dirname(__DIR__, 2));
     $mysql = $config->get('database.connections.mysql');
     $loaded = new \Loom\Database($config);
-    if ($mysql['dsn'] !== $dsn || $loaded->pdoDsn() !== $dsn) {
-        throw new RuntimeException('MySQL DSN must be preserved without filesystem path resolution');
+    $expectedPdo = 'mysql:host=127.0.0.1;port=13306;dbname=test;charset=utf8mb4';
+    if (($mysql['host'] ?? '') !== '127.0.0.1' || ($mysql['database'] ?? '') !== 'test' || $loaded->pdoDsn() !== $expectedPdo) {
+        throw new RuntimeException('MySQL connection fields must be preserved without filesystem path resolution');
     }
-    putenv('LOOM_DATABASE=mysql:host=changed;dbname=changed');
-    if ($config->get('database.connections.mysql.dsn') !== $dsn || $loaded->pdoDsn() !== $dsn) {
+    putenv('DB_DATABASE=changed');
+    if ($config->get('database.connections.mysql.database') !== 'test' || $loaded->pdoDsn() !== $expectedPdo) {
         throw new RuntimeException('Environment values must be cached with PHP configuration');
     }
     $fresh = new \Loom\Config(dirname(__DIR__, 2));
     $changed = $fresh->get('database.connections.mysql');
-    if ($changed['dsn'] !== 'mysql:host=changed;dbname=changed' || (new \Loom\Database($fresh))->pdoDsn() !== $changed['dsn']) {
+    $changedPdo = 'mysql:host=127.0.0.1;port=13306;dbname=changed;charset=utf8mb4';
+    if (($changed['database'] ?? '') !== 'changed' || (new \Loom\Database($fresh))->pdoDsn() !== $changedPdo) {
         throw new RuntimeException('A new configuration must load the current environment');
     }
     $expectedDefault = getenv('DB_CONNECTION');
-    if ($expectedDefault === false || $expectedDefault === '') {
-        $expectedDefault = getenv('LOOM_DB_CONNECTION');
-    }
     if ($expectedDefault === false || $expectedDefault === '') {
         $expectedDefault = 'mysql';
     }
     if ($fresh->get('database.default') !== $expectedDefault) {
         throw new RuntimeException('Default connection name must follow DB_CONNECTION');
     }
-    if ($fresh->get('database.connections.' . $fresh->get('database.default') . '.dsn') !== 'mysql:host=changed;dbname=changed') {
-        throw new RuntimeException('Default connection DSN must follow LOOM_DATABASE');
+    if ($fresh->get('database.connections.' . $fresh->get('database.default') . '.database') !== 'changed') {
+        throw new RuntimeException('Default connection must follow DB_DATABASE');
     }
     $root = sys_get_temp_dir() . '/loom-database-' . bin2hex(random_bytes(6));
-    $legacyRoot = sys_get_temp_dir() . '/loom-database-legacy-' . bin2hex(random_bytes(6));
-    $previousUser = getenv('LOOM_MYSQL_USER');
-    $previousPassword = getenv('LOOM_MYSQL_PASSWORD');
+    $fieldsRoot = sys_get_temp_dir() . '/loom-database-legacy-' . bin2hex(random_bytes(6));
+    $previousUser = getenv('DB_USERNAME');
+    $previousPassword = getenv('DB_PASSWORD');
     try {
         mkdir($root . '/config', 0777, true);
         file_put_contents($root . '/config/database.php', <<<'PHP'
 <?php
 return [
     'default' => 'mysql',
-    'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=primary;charset=utf8mb4',
     'connections' => [
         'mysql' => [
             'driver' => 'mysql',
-            'dsn' => 'mysql:host=127.0.0.1;port=3306;dbname=primary;charset=utf8mb4',
-            'host' => 'ignored.example',
+            'host' => '127.0.0.1',
+            'port' => '3306',
+            'database' => 'primary',
             'username' => 'primary-user',
             'password' => 'primary-secret',
+            'charset' => 'utf8mb4',
         ],
         'reporting' => [
             'driver' => 'mysql',
@@ -116,12 +119,12 @@ return [
         ],
         'analytics' => [
             'driver' => 'mysql',
-            'url' => 'mysql://analytics-user:analytics-secret@10.1.0.9:3308/analytics?charset=utf8mb4',
-            'host' => 'ignored.example',
-            'port' => '1',
-            'database' => 'ignored',
-            'username' => 'ignored-user',
-            'password' => 'ignored-secret',
+            'host' => '10.1.0.9',
+            'port' => '3308',
+            'database' => 'analytics',
+            'username' => 'analytics-user',
+            'password' => 'analytics-secret',
+            'charset' => 'utf8mb4',
         ],
     ],
 ];
@@ -139,8 +142,8 @@ PHP);
         }
         $primary = $many->driverDsn();
         $reportDriver = $reports->driverDsn();
-        if ($primary === $reportDriver || !str_contains($primary, 'primary-user:') || !str_contains($primary, '@tcp(127.0.0.1:3306)/primary') || str_contains($primary, 'ignored.example')) {
-            throw new RuntimeException('An explicit DSN must select that MySQL database');
+        if ($primary === $reportDriver || !str_contains($primary, 'primary-user:') || !str_contains($primary, '@tcp(127.0.0.1:3306)/primary')) {
+            throw new RuntimeException('Host settings must select the named MySQL database');
         }
         if (!str_contains($reportDriver, 'report-user:') || !str_contains($reportDriver, '@tcp(10.0.0.8:3307)/reports')) {
             throw new RuntimeException('Host settings must select the named MySQL database');
@@ -149,8 +152,8 @@ PHP);
             throw new RuntimeException('unix_socket must select that MySQL database');
         }
         $analytics = $many->connection('analytics')->driverDsn();
-        if (!str_contains($analytics, 'analytics-user:') || !str_contains($analytics, '@tcp(10.1.0.9:3308)/analytics') || str_contains($analytics, 'ignored.example')) {
-            throw new RuntimeException('Laravel url must override host, database, and username');
+        if (!str_contains($analytics, 'analytics-user:') || !str_contains($analytics, '@tcp(10.1.0.9:3308)/analytics')) {
+            throw new RuntimeException('Separate connection fields must select host, database, and username');
         }
         foreach (['missing' => 'Unknown database connection', 'postgres' => 'MySQL connection', 'broken' => 'MySQL DSN'] as $name => $message) {
             $rejected = false;
@@ -163,22 +166,22 @@ PHP);
                 throw new RuntimeException('Connection ' . $name . ' must be rejected');
             }
         }
-        mkdir($legacyRoot . '/config', 0777, true);
-        file_put_contents($legacyRoot . '/config/database.php', '<?php return ["dsn" => "mysql:host=127.0.0.1;port=3306;dbname=legacy;charset=utf8mb4"];');
-        putenv('LOOM_MYSQL_USER=legacy-user');
-        putenv('LOOM_MYSQL_PASSWORD=legacy-secret');
-        $legacy = new \Loom\Database(new \Loom\Config($legacyRoot));
+        mkdir($fieldsRoot . '/config', 0777, true);
+        file_put_contents($fieldsRoot . '/config/database.php', '<?php return ["default" => "mysql", "connections" => ["mysql" => ["driver" => "mysql", "host" => "127.0.0.1", "port" => "3306", "database" => "legacy", "charset" => "utf8mb4"]]];');
+        putenv('DB_USERNAME=legacy-user');
+        putenv('DB_PASSWORD=legacy-secret');
+        $legacy = new \Loom\Database(new \Loom\Config($fieldsRoot));
         $legacyDriver = $legacy->driverDsn();
         if ($legacy->name() !== 'mysql' || !str_contains($legacyDriver, 'legacy-user:') || !str_contains($legacyDriver, '@tcp(127.0.0.1:3306)/legacy')) {
-            throw new RuntimeException('A DSN-only configuration must remain the default MySQL connection');
+            throw new RuntimeException('Field-only configuration must remain the default MySQL connection');
         }
         if (DatabaseNamedModel::declaredConnection() !== 'reporting' || DatabaseDefaultModel::declaredConnection() !== null) {
             throw new RuntimeException('A model must keep its declared connection name');
         }
     } finally {
-        putenv($previousUser === false ? 'LOOM_MYSQL_USER' : 'LOOM_MYSQL_USER=' . $previousUser);
-        putenv($previousPassword === false ? 'LOOM_MYSQL_PASSWORD' : 'LOOM_MYSQL_PASSWORD=' . $previousPassword);
-        foreach ([$root, $legacyRoot] as $directory) {
+        putenv($previousUser === false ? 'DB_USERNAME' : 'DB_USERNAME=' . $previousUser);
+        putenv($previousPassword === false ? 'DB_PASSWORD' : 'DB_PASSWORD=' . $previousPassword);
+        foreach ([$root, $fieldsRoot] as $directory) {
             if (!is_dir($directory . '/config')) {
                 continue;
             }
@@ -190,7 +193,9 @@ PHP);
         }
     }
 } finally {
-    putenv($previous === false ? 'LOOM_DATABASE' : 'LOOM_DATABASE=' . $previous);
-    putenv($previousUrl === false ? 'DB_URL' : 'DB_URL=' . $previousUrl);
+    foreach ($envKeys as $key) {
+        $value = $previous[$key];
+        putenv($value === false ? $key : $key . '=' . $value);
+    }
 }
 echo "loom_database_config_test: OK\n";

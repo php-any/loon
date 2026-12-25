@@ -1,5 +1,5 @@
-param([string]$Origami = '', [string]$DatabaseDsn = $env:LOOM_DATABASE)
-if (!$DatabaseDsn -or !$DatabaseDsn.StartsWith('mysql:')) { throw 'A disposable MySQL DatabaseDsn is required' }
+param([string]$Origami = '')
+if (-not $env:DB_DATABASE) { throw 'DB_DATABASE must be set for disposable MySQL' }
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'scripts/runtime.ps1')
@@ -12,11 +12,11 @@ $stderr=Join-Path $root "storage/testing/test-$tag.err.log"
 $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $listener.Start(); $port=$listener.LocalEndpoint.Port; $listener.Stop()
 $origin="http://127.0.0.1:$port"
-$oldDatabase=$env:LOOM_DATABASE; $oldAddress=$env:LOOM_ADDRESS
+$oldAddress=$env:HTTP_ADDRESS
 $server=$null
 function Assert-True($value,[string]$message) { if (!$value) { throw $message } }
 try {
-    $env:LOOM_DATABASE=$DatabaseDsn; $env:LOOM_ADDRESS="127.0.0.1:$port"
+    $env:HTTP_ADDRESS="127.0.0.1:$port"
     $server=Start-Process -FilePath $runtime -ArgumentList @('loom.php','serve') -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     $ready=$false
     for($i=0;$i -lt 40;$i++) {
@@ -110,7 +110,7 @@ try {
     Write-Host 'HTTP, auth, ORM, migrations, worker and Cron: OK'
 } finally {
     if($server -and !$server.HasExited) { Stop-Process -Id $server.Id }
-    $env:LOOM_DATABASE=$oldDatabase; $env:LOOM_ADDRESS=$oldAddress
+    $env:HTTP_ADDRESS=$oldAddress
     # 仅移除项目存储目录中本测试专属的产物。
     foreach($file in @($stdout,$stderr)) {
         if([IO.Path]::GetFullPath($file).StartsWith([IO.Path]::GetFullPath((Join-Path $root 'storage'))+[IO.Path]::DirectorySeparatorChar)) {

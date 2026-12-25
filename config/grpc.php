@@ -10,11 +10,11 @@ declare(strict_types=1);
 return [
     /**
      * 监听地址，类型为“主机:端口”字符串，不带协议前缀。
-     * LOOM_GRPC_ADDRESS 非空时优先使用，否则默认 127.0.0.1:18089。
-     * 示例：LOOM_GRPC_ADDRESS=0.0.0.0:50051；本机调试可用 127.0.0.1:50051。
+     * GRPC_ADDRESS 非空时优先使用，否则默认 127.0.0.1:18089。
+     * 示例：GRPC_ADDRESS=0.0.0.0:50051；本机调试可用 127.0.0.1:50051。
      * 0.0.0.0 监听全部 IPv4 网卡；.env 中同名值覆盖进程环境变量。
      */
-    'address' => (getenv('LOOM_GRPC_ADDRESS') ?: '127.0.0.1:18089'),
+    'address' => (getenv('GRPC_ADDRESS') ?: '127.0.0.1:18089'),
     /**
      * .proto 文件及其 import 的搜索目录，类型为字符串数组；相对路径基于项目根目录。
      * 示例：'import_paths' => ['proto', 'vendor-proto']，也可填写绝对目录。
